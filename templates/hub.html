@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Hub</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --card-hover: #1c2128;
+    --border: #30363d;
+    --accent: #f0a500;
+    --accent-dim: rgba(240,165,0,0.15);
+    --text: #c9d1d9;
+    --muted: #6e7681;
+    --green: #3fb950;
+    --red: #f85149;
+    --blue: #58a6ff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+  }
+  .header-logo { display: flex; align-items: center; gap: 10px; }
+  .header-logo .logo-text { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-logo .logo-text span { color: var(--accent); }
+  .header-clock { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Tab Nav */
+  .tab-nav { display: flex; gap: 4px; padding: 14px 24px 0; background: var(--bg); }
+  .tab-btn {
+    display: flex; align-items: center; gap: 7px;
+    padding: 10px 18px;
+    border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0;
+    background: var(--card); color: var(--muted); font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; border-color: var(--border);
+  }
+  .tab-btn:hover { color: var(--text); background: var(--card-hover); }
+  .tab-btn.active { background: var(--card); color: var(--accent); border-color: var(--border); border-bottom-color: var(--card); margin-bottom: -1px; }
+
+  /* Tab Content */
+  .tab-content { display: none; padding: 20px 24px 40px; }
+  .tab-content.active { display: block; }
+
+  /* Family layout: sidebar + main */
+  .tab-familia-body { display: flex; gap: 16px; align-items: flex-start; }
+  .family-sidebar { width: 230px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
+  .family-sidebar .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .family-sidebar .card-header { padding: 10px 12px 8px; border-bottom: 1px solid var(--border); }
+  .family-sidebar .card-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .family-sidebar .card-body { padding: 6px 10px; }
+  .family-sidebar .row-item { display: flex; align-items: flex-start; gap: 6px; padding: 5px 0; border-bottom: 1px solid rgba(48,54,61,0.5); }
+  .family-sidebar .row-item:last-child { border-bottom: none; }
+  .family-sidebar .row-main { font-size: 12px; color: var(--text); flex: 1; min-width: 0; word-break: break-word; }
+  .family-sidebar .row-meta { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .family-sidebar .empty-row { padding: 10px 4px; text-align: center; color: var(--muted); font-size: 12px; }
+  .family-sidebar .item-list { list-style: none; }
+  .family-sidebar .item-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(48,54,61,0.5); }
+  .family-sidebar .item-row:last-child { border-bottom: none; }
+  .family-sidebar .item-text { flex: 1; font-size: 12px; color: var(--text); min-width: 0; word-break: break-word; }
+  .family-sidebar .delete-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 1px 3px; opacity: 0; transition: all 0.15s; }
+  .family-sidebar .item-row:hover .delete-btn { opacity: 0.7; }
+  .family-sidebar .delete-btn:hover { color: var(--red); }
+
+  .sidebar-main { flex: 1; min-width: 0; }
+
+  /* Cards grid */
+  .cards-grid-2col { grid-template-columns: 1fr 1fr !important; }
+  @media (max-width: 900px) {
+    .cards-grid-2col { grid-template-columns: 1fr !important; }
+  }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; transition: border-color 0.2s; }
+  .card:hover { border-color: #444c56; }
+  .card-header { padding: 14px 16px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .card-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .card-title .icon { font-size: 16px; }
+  .card-count { font-size: 12px; background: var(--accent-dim); color: var(--accent); padding: 1px 8px; border-radius: 20px; font-weight: 600; }
+  .card-body { padding: 12px 16px; }
+
+  /* Add forms */
+  .add-form { display: flex; gap: 6px; padding: 10px 16px; background: rgba(0,0,0,0.2); border-bottom: 1px solid var(--border); }
+  .add-form input { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; color: var(--text); font-size: 13px; outline: none; transition: border-color 0.2s; min-width: 0; }
+  .add-form input:focus { border-color: var(--accent); }
+  .add-form input::placeholder { color: var(--muted); }
+  .add-btn { background: var(--accent); color: #000; border: none; border-radius: 6px; padding: 7px 14px; font-size: 13px; font-weight: 700; cursor: pointer; transition: filter 0.2s; white-space: nowrap; }
+  .add-btn:hover { filter: brightness(1.1); }
+
+  /* List items */
+  .item-list { list-style: none; }
+  .item-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(48,54,61,0.5); cursor: pointer; transition: background 0.15s; border-radius: 4px; }
+  .item-row:last-child { border-bottom: none; }
+  .item-row:hover { background: rgba(255,255,255,0.03); }
+  .item-text { flex: 1; font-size: 13.5px; color: var(--text); min-width: 0; word-break: break-word; }
+  .item-meta { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .item-id { font-size: 11px; color: var(--muted); background: rgba(255,255,255,0.05); padding: 1px 6px; border-radius: 4px; flex-shrink: 0; }
+
+  .task-check { width: 18px; height: 18px; border-radius: 4px; border: 2px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; font-size: 11px; color: transparent; cursor: pointer; }
+  .task-check.checked { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .edit-btn { background: none; border: none; cursor: pointer; font-size: 14px; padding: 2px 4px; opacity: 0.4; transition: opacity 0.2s; }
+  .edit-btn:hover { opacity: 1; }
+  .item-row:hover .edit-btn { opacity: 0.8; }
+  .delete-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 2px 4px; border-radius: 4px; opacity: 0; transition: all 0.15s; }
+  .delete-btn:hover { color: var(--red); background: rgba(248,81,73,0.1); }
+
+  /* Row items */
+  .row-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(48,54,61,0.5); }
+  .row-item:last-child { border-bottom: none; }
+  .row-main { font-size: 13.5px; color: var(--text); flex: 1; min-width: 0; word-break: break-word; }
+  .row-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .email-from { font-size: 13px; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .email-subject { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .email-time { font-size: 11px; color: var(--muted); }
+  .unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+
+  /* Tags */
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 600; flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.3px; }
+  .tag-emer { background: rgba(248,81,73,0.15); color: #f85149; }
+  .tag-ok   { background: rgba(63,185,80,0.12); color: #3fb950; }
+
+  /* Empty state */
+  .empty-row { padding: 20px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+  .empty-row .empty-icon { font-size: 26px; margin-bottom: 8px; display: block; }
+  .empty-row .empty-sub { font-size: 12px; margin-top: 4px; opacity: 0.7; }
+
+  /* Kanban */
+  .kanban { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .kanban-col { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .kanban-col-header { padding: 12px 16px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kanban-col-header .count-badge { background: var(--accent-dim); color: var(--accent); font-size: 11px; padding: 1px 7px; border-radius: 20px; }
+  .kanban-items { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .kanban-item { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 13px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
+  .kanban-item:hover { border-color: #444c56; background: var(--card-hover); }
+  .kanban-item.done { opacity: 0.5; text-decoration: line-through; }
+
+  /* Refresh bar */
+  .refresh-bar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .refresh-bar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .tab-familia-body { flex-direction: column; }
+    .family-sidebar { width: 100%; flex-direction: row; overflow-x: auto; gap: 8px; }
+    .family-sidebar .card { min-width: 180px; }
+  }
+  @media (max-width: 768px) {
+    .header { padding: 0 16px; height: 54px; }
+    .tab-nav { padding: 8px 12px 0; gap: 2px; }
+    .tab-btn { padding: 8px 10px; font-size: 13px; border-radius: 6px 6px 0 0; }
+    .tab-content { padding: 10px 12px 40px; }
+    .cards-grid { grid-template-columns: 1fr; gap: 10px; }
+    .kanban { grid-template-columns: 1fr; }
+    .header-logo .logo-text { font-size: 15px; }
+    .card-body { padding: 10px 12px; }
+    .add-form { flex-direction: column; }
+    .add-form input { min-height: 42px; }
+    .add-form button { min-height: 42px; }
+    .item-row { padding: 10px 8px; }
+    .item-text { font-size: 14px; }
+    .empty-row { font-size: 13px; padding: 16px 8px; }
+    .card-header { padding: 10px 12px; }
+    .card-count { min-width: 20px; height: 20px; font-size: 10px; }
+  }
+  @media (max-width: 480px) {
+    .tab-btn span { display: none; }
+    .tab-btn { padding: 8px 12px; font-size: 16px; }
+    .header-logo .logo-text { font-size: 14px; }
+    .header-clock { font-size: 12px; }
+    .item-row { min-height: 44px; }
+    .edit-btn { min-width: 28px; min-height: 28px; font-size: 14px; }
+    input[type="text"] { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ HEADER ═══════════════ -->
+<div class="header">
+  <div class="header-logo">
+    <span class="logo-text">🏠 <span>Family Hub</span></span>
+  </div>
+  <div class="header-clock" id="clock"></div>
+</div>
+
+<!-- ═══════════════ TABS ═══════════════ -->
+<div class="tab-nav">
+  <button class="tab-btn active" data-tab="familia">🏠 <span>FAMILIA</span></button>
+  <button class="tab-btn" data-tab="trabajo">💼 <span>TRABAJO</span></button>
+  <button class="tab-btn" data-tab="tareas">✅ <span>TAREAS</span></button>
+  <button class="tab-btn" data-tab="servicios">🏡 <span>SERVICIOS</span></button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     TAB 1: FAMILIA
+════════════════════════════════════════════════════════ -->
+<div class="tab-content active" id="tab-familia">
+  <div class="tab-familia-body">
+
+    <!-- LEFT SIDEBAR: Feriados + Notas -->
+    <div class="family-sidebar">
+
+      <!-- Feriados y Efemérides -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗓️ <span>Feriados</span></div>
+        </div>
+        <div class="card-body" id="list-feriados">
+          <div class="empty-row">Cargando…</div>
+        </div>
+      </div>
+
+      <!-- Notas Familiares -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📝 <span>Notas</span></div>
+        </div>
+        <div class="card-body" style="padding:6px 10px;">
+          <input type="text" id="note-text" placeholder="Nueva nota…" autocomplete="off" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--text);font-size:12px;outline:none;margin-bottom:6px;">
+          <div id="list-notas">
+            <div class="empty-row">Sin notas</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end family-sidebar -->
+
+    <!-- MAIN CONTENT -->
+    <div class="sidebar-main">
+      <div class="cards-grid cards-grid-2col">
+
+        <!-- Turnos médicos -->
+        <div class="card" id="card-turnos">
+          <div class="card-header">
+            <div class="card-title">📅 <span>Próximos Turnos</span></div>
+            <span class="card-count" id="count-turnos">0</span>
+          </div>
+          <div class="add-form">
+            <input type="text" id="appt-title" placeholder="Descripción del turno" autocomplete="off">
+            <input type="date" id="appt-date" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 8px;color:var(--text);font-size:13px;outline:none;width:140px;">
+            <input type="time" id="appt-time" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 8px;color:var(--text);font-size:13px;outline:none;width:110px;">
+            <button class="add-btn" onclick="addAppointment()">+</button>
+          </div>
+          <div class="card-body" id="list-turnos">
+            <div class="loading-row">Cargando turnos…</div>
+          </div>
+        </div>
+
+        <!-- Contactos útiles -->
+        <div class="card" id="card-contactos">
+          <div class="card-header">
+            <div class="card-title">👨‍👩‍👧 <span>Contactos</span></div>
+            <span class="card-count" id="count-contactos">0</span>
+          </div>
+          <div class="add-form">
+            <input type="text" id="contact-name" placeholder="Nombre" autocomplete="off">
+            <input type="text" id="contact-phone" placeholder="Teléfono" autocomplete="off">
+            <button class="add-btn" onclick="addContact()">+</button>
+          </div>
+          <div class="card-body" id="list-contactos">
+            <div class="loading-row">Cargando contactos…</div>
+          </div>
+        </div>
+
+        <!-- Lista de compras -->
+        <div class="card" id="card-shopping">
+          <div class="card-header">
+            <div class="card-title">🛒 <span>Lista de Compras</span></div>
+            <span class="card-count" id="count-shopping">0</span>
+          </div>
+          <div class="add-form">
+            <input type="text" id="shopping-item" placeholder="Agregar artículo…" autocomplete="off">
+            <button class="add-btn" onclick="addShopping()">+</button>
+          </div>
+          <div class="card-body" id="list-shopping">
+            <div class="loading-row">Cargando lista…</div>
+          </div>
+        </div>
+
+        <!-- Tareas del hogar -->
+        <div class="card" id="card-family-tasks">
+          <div class="card-header">
+            <div class="card-title">📋 <span>Tareas del Hogar</span></div>
+            <span class="card-count" id="count-family-tasks">0</span>
+          </div>
+          <div class="add-form">
+            <input type="text" id="family-task-name" placeholder="Nueva tarea…" autocomplete="off">
+            <button class="add-btn" onclick="addFamilyTask()">+</button>
+          </div>
+          <div class="card-body" id="list-family-tasks">
+            <div class="loading-row">Cargando tareas…</div>
+          </div>
+        </div>
+
+        <!-- Control de Gastos -->
+        <div class="card" id="card-gastos">
+          <div class="card-header">
+            <div class="card-title">💸 <span>Control de Gastos</span></div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="card-count" id="count-gastos">0</span>
+              <span id="gastos-pendientes" style="font-size:11px;background:#e8a000;color:#000;padding:2px 7px;border-radius:10px;font-weight:700">0☐</span>
+              <span id="gastos-pagados" style="font-size:11px;background:#2d7a2d;color:#fff;padding:2px 7px;border-radius:10px;font-weight:700">0✓</span>
+            </div>
+          </div>
+          <div style="padding:10px 12px 8px;display:flex;flex-direction:column;gap:8px">
+            <div style="background:var(--bg);border-radius:6px;border:1px solid rgba(248,81,73,0.3);overflow:hidden">
+              <div style="padding:6px 10px;font-size:11px;font-weight:700;color:var(--red);background:rgba(248,81,73,0.1);border-bottom:1px solid rgba(248,81,73,0.2);display:flex;align-items:center;justify-content:space-between">⬇️ GASTOS <span id="count-gastos-col" style="font-size:10px;font-weight:600;padding:0 5px;border-radius:20px;background:rgba(248,81,73,0.2)">0</span></div>
+              <div id="list-gastos" style="padding:6px 8px;min-height:50px;display:flex;flex-direction:column;gap:3px">
+                <div style="font-size:11px;color:var(--muted);text-align:center;padding:8px 0">Sin gastos</div>
+              </div>
+              <div style="padding:5px 10px;text-align:center;border-top:1px solid rgba(248,81,73,0.2)"><span style="font-size:11px;color:var(--muted)">Total </span><span id="total-gastos" style="font-size:13px;font-weight:700;color:var(--red)">$0</span></div>
+            </div>
+            <div style="background:var(--bg);border-radius:6px;border:1px solid rgba(63,185,80,0.3);overflow:hidden">
+              <div style="padding:6px 10px;font-size:11px;font-weight:700;color:var(--green);background:rgba(63,185,80,0.1);border-bottom:1px solid rgba(63,185,80,0.2);display:flex;align-items:center;justify-content:space-between">⬆️ INGRESOS <span id="count-ingresos-col" style="font-size:10px;font-weight:600;padding:0 5px;border-radius:20px;background:rgba(63,185,80,0.2)">0</span></div>
+              <div id="list-ingresos" style="padding:6px 8px;min-height:50px;display:flex;flex-direction:column;gap:3px">
+                <div style="font-size:11px;color:var(--muted);text-align:center;padding:8px 0">Sin ingresos</div>
+              </div>
+              <div style="padding:5px 10px;text-align:center;border-top:1px solid rgba(63,185,80,0.2)"><span style="font-size:11px;color:var(--muted)">Total </span><span id="total-ingresos" style="font-size:13px;font-weight:700;color:var(--green)">$0</span></div>
+            </div>
+          </div>
+          <div class="add-form">
+            <input type="text" id="expense-desc" placeholder="Descripción" autocomplete="off" style="flex:2">
+            <input type="number" id="expense-amount" placeholder="Monto $" autocomplete="off" style="flex:1;min-width:80px">
+            <select id="expense-category" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 8px;color:var(--text);font-size:13px;outline:none">
+              <option value="supermercado">Supermercado</option>
+              <option value="servicios">Servicios</option>
+              <option value="transporte">Transporte</option>
+              <option value="salud">Salud</option>
+              <option value="ocio">Ocio</option>
+              <option value="hogar">Hogar</option>
+              <option value="entrada">Entrada</option>
+              <option value="otros">Otros</option>
+            </select>
+            <button class="add-btn" onclick="addExpense()">+</button>
+          </div>
+        </div>
+
+      </div><!-- end cards-grid -->
+    </div><!-- end sidebar-main -->
+  </div><!-- end tab-familia-body -->
+</div><!-- end tab-familia -->
+
+<!-- ═══════════════════════════════════════════════════════
+     TAB 2: TRABAJO
+════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-trabajo">
+  <div class="cards-grid">
+
+    <!-- Calendario -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📅 <span>Calendario</span></div>
+        <span style="font-size:12px;color:var(--muted)">hoy + mañana</span>
+      </div>
+      <div class="card-body" id="list-calendar">
+        <div class="loading-row">Cargando eventos…</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     TAB 3: TAREAS (Kanban)
+════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-tareas">
+  <div class="kanban">
+    <div class="kanban-col">
+      <div class="kanban-col-header">✅ Pendientes <span class="count-badge" id="count-pending">0</span></div>
+      <div class="kanban-items" id="list-pending">
+        <div class="empty-row"><span class="empty-icon">✅</span>¡Sin tareas pendientes!<span class="empty-sub">Las tareas completadas van a la derecha</span></div>
+      </div>
+    </div>
+    <div class="kanban-col">
+      <div class="kanban-col-header">🎉 Completadas <span class="count-badge" id="count-done">0</span></div>
+      <div class="kanban-items" id="list-done">
+        <div class="empty-row"><span class="empty-icon">📋</span>Sin tareas completadas</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     TAB 4: SERVICIOS DE LA CASA
+════════════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-servicios">
+  <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:0 2px">
+    <div id="serv-status-bar" style="display:flex;gap:8px;flex-wrap:wrap;flex:1"></div>
+  </div>
+
+  <div class="card" style="max-width:600px">
+    <div class="card-header">
+      <div class="card-title">🏡 <span>Servicios del Hogar</span></div>
+      <span class="card-count" id="count-servicios">0</span>
+    </div>
+    <div class="card-body" id="list-servicios">
+      <div class="loading-row">Cargando servicios…</div>
+    </div>
+    <div style="padding:8px 16px 12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:12px;color:var(--muted)">Pendientes este mes</span>
+      <span id="total-pendientes-serv" style="font-size:16px;font-weight:700;color:#e8a000">0</span>
+    </div>
+  </div>
+
+  <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;padding:0 2px">
+    <button class="add-btn" style="font-size:12px;padding:6px 14px" onclick="markAllServiciosPaid()">✓ Marcar todos como pagados</button>
+    <button class="add-btn" style="font-size:12px;padding:6px 14px;background:#555" onclick="showAddServicio()">+ Agregar servicio</button>
+  </div>
+
+  <div id="add-servicio-form" style="display:none;margin-top:12px;max-width:500px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--card)">
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <input type="text" id="svc-nombre" placeholder="Nombre del servicio" style="flex:2;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+      <input type="text" id="svc-nro" placeholder="N° cliente" style="flex:1;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+    </div>
+    <div style="display:flex;gap:8px">
+      <select id="svc-periodo" style="flex:1;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+        <option value="mensual">Mensual</option>
+        <option value="bimestral">Bimestral</option>
+        <option value="anual">Anual</option>
+      </select>
+      <input type="number" id="svc-monto" placeholder="Monto estimado $" style="flex:1;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+      <button class="add-btn" onclick="addServicio()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ─── Clock ─── */
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleString('es-AR', {hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short',day:'2-digit',month:'short'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ─── Tab switching ─── */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('tab-' + tab).classList.add('active');
+    if (tab === 'trabajo') loadTrabajo();
+    if (tab === 'tareas') loadFamily();
+    if (tab === 'servicios') loadServicios();
+  });
+});
+
+/* ─── Helpers ─── */
+function esc(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function saveFamily() {
+  await fetch('/api/family', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(familyData)});
+}
+
+async function loadFamily() {
+  try {
+    const r = await fetch('/api/family');
+    familyData = await r.json();
+    renderFamily();
+  } catch(e) { console.error(e); }
+}
+
+function renderFamily() {
+  // Turnos
+  const apptList = document.getElementById('list-turnos');
+  const appts = (familyData.appointments || []).filter(a => !a.done);
+  document.getElementById('count-turnos').textContent = appts.length;
+  if (!appts.length) {
+    apptList.innerHTML = '<div class="empty-row"><span class="empty-icon">📅</span>Sin turnos próximos<span class="empty-sub">Los turnos aparecieron aquí automáticamente</span></div>';
+  } else {
+    apptList.innerHTML = appts.slice(0,8).map((a,i) => `
+      <div class="item-row">
+        <div style="flex:1;min-width:0"><div class="item-text">${esc(a.title)}</div><div class="item-meta">${esc(a.date)} ${esc(a.time)} — ${esc(a.notes)}</div></div>
+        <button class="delete-btn" onclick="deleteAppointment(${i})">✕</button>
+      </div>`).join('');
+  }
+
+  // Contactos
+  const contList = document.getElementById('list-contactos');
+  const contacts = familyData.contacts || [];
+  document.getElementById('count-contactos').textContent = contacts.length;
+  if (!contacts.length) {
+    contList.innerHTML = '<div class="empty-row"><span class="empty-icon">👨‍👩‍👧</span>Sin contactos guardados<span class="empty-sub">Agregá desde el formulario de arriba</span></div>';
+  } else {
+    contList.innerHTML = contacts.map((c,i) => `
+      <div class="item-row">
+        <div style="flex:1;min-width:0"><div class="item-text">${esc(c.name)}</div><div class="item-meta">${esc(c.phone)}</div></div>
+        <button class="delete-btn" onclick="deleteContact(${i})">✕</button>
+      </div>`).join('');
+  }
+
+  // Shopping
+  const shopList = document.getElementById('list-shopping');
+  const shopping = familyData.shopping || [];
+  document.getElementById('count-shopping').textContent = shopping.length;
+  if (!shopping.length) {
+    shopList.innerHTML = '<div class="empty-row"><span class="empty-icon">🛒</span>Lista de compras vacía<span class="empty-sub">Agregá artículos desde arriba</span></div>';
+  } else {
+    shopList.innerHTML = shopping.map((s,i) => {
+      const text = esc(typeof s === 'string' ? s : (s.text || s.item || ''));
+      const done = typeof s === 'object' ? s.done : false;
+      return `<div class="item-row" onclick="toggleShopping(${i})">
+        <div class="task-check ${done ? 'checked' : ''}">${done?'✓':''}</div>
+        <div class="item-text ${done?'done-state':''}" style="${done?'text-decoration:line-through;opacity:0.5':''}">${text}</div>
+        <button class="delete-btn" onclick="event.stopPropagation();deleteShopping(${i})">✕</button>
+      </div>`;
+    }).join('');
+  }
+
+  // Tareas hogar
+  const taskList = document.getElementById('list-family-tasks');
+  const tasks = familyData.family_tasks || [];
+  document.getElementById('count-family-tasks').textContent = tasks.length;
+  if (!tasks.length) {
+    taskList.innerHTML = '<div class="empty-row"><span class="empty-icon">📋</span>Sin tareas del hogar<span class="empty-sub">Agregá tareas desde arriba</span></div>';
+  } else {
+    taskList.innerHTML = tasks.map((t,i) => `
+      <div class="item-row" onclick="toggleFamilyTask(${i})">
+        <div class="task-check ${t.done?'checked':''}">${t.done?'✓':''}</div>
+        <div class="item-text ${t.done?'done-state':''}" style="${t.done?'text-decoration:line-through;opacity:0.5':''}">${esc(t.text||t.title||'')}</div>
+        <button class="delete-btn" onclick="event.stopPropagation();deleteFamilyTask(${i})">✕</button>
+      </div>`).join('');
+  }
+
+  // Notas
+  const noteList = document.getElementById('list-notas');
+  const notes = familyData.notes || [];
+  if (!notes.length) {
+    noteList.innerHTML = '<div class="empty-row" style="padding:8px 0">Sin notas</div>';
+  } else {
+    noteList.innerHTML = '<ul class="item-list">' + notes.map((n,i) => `
+      <li class="item-row">
+        <div class="item-text">${esc(typeof n==='string'?n:(n.text||n))}</div>
+        <button class="delete-btn" onclick="deleteNote(${i})">✕</button>
+      </li>`).join('') + '</ul>';
+  }
+
+  // Kanban tareas
+  const allTasks = familyData.family_tasks || [];
+  const pending = allTasks.filter(t => !t.done);
+  const done = allTasks.filter(t => t.done);
+  document.getElementById('count-pending').textContent = pending.length;
+  document.getElementById('count-done').textContent = done.length;
+  document.getElementById('list-pending').innerHTML = !pending.length
+    ? '<div class="empty-row"><span class="empty-icon">✅</span>¡Sin tareas pendientes!<span class="empty-sub">Las completadas van a la derecha</span></div>'
+    : pending.map((t,i) => `<div class="kanban-item" onclick="toggleFamilyTask(${allTasks.indexOf(t)})">${esc(t.text||t.title||'')}</div>`).join('');
+  document.getElementById('list-done').innerHTML = !done.length
+    ? '<div class="empty-row"><span class="empty-icon">📋</span>Sin tareas completadas</div>'
+    : done.map((t,i) => `<div class="kanban-item done" onclick="toggleFamilyTask(${allTasks.indexOf(t)})">${esc(t.text||t.title||'')}</div>`).join('');
+}
+
+/* ─── Appointments ─── */
+async function addAppointment() {
+  const title = document.getElementById('appt-title').value.trim();
+  const date = document.getElementById('appt-date').value;
+  const time = document.getElementById('appt-time').value;
+  if (!title) return;
+  familyData.appointments = familyData.appointments || [];
+  familyData.appointments.push({ title, date, time, notes: '', done: false });
+  document.getElementById('appt-title').value = '';
+  await saveFamily();
+  renderFamily();
+}
+
+async function toggleAppointment(i) {
+  familyData.appointments[i].done = !familyData.appointments[i].done;
+  await saveFamily();
+  renderFamily();
+}
+
+async function deleteAppointment(i) {
+  familyData.appointments.splice(i, 1);
+  await saveFamily();
+  renderFamily();
+}
+
+/* ─── Contacts ─── */
+async function addContact() {
+  const name = document.getElementById('contact-name').value.trim();
+  const phone = document.getElementById('contact-phone').value.trim();
+  if (!name) return;
+  familyData.contacts = familyData.contacts || [];
+  familyData.contacts.push({ name, phone });
+  document.getElementById('contact-name').value = '';
+  document.getElementById('contact-phone').value = '';
+  await saveFamily();
+  renderFamily();
+}
+
+async function deleteContact(i) {
+  familyData.contacts.splice(i, 1);
+  await saveFamily();
+  renderFamily();
+}
+
+/* ─── Shopping ─── */
+async function addShopping() {
+  const val = document.getElementById('shopping-item').value.trim();
+  if (!val) return;
+  familyData.shopping = familyData.shopping || [];
+  familyData.shopping.push({ text: val, done: false });
+  document.getElementById('shopping-item').value = '';
+  await saveFamily();
+  renderFamily();
+}
+
+async function toggleShopping(i) {
+  familyData.shopping[i].done = !familyData.shopping[i].done;
+  await saveFamily();
+  renderFamily();
+}
+
+async function deleteShopping(i) {
+  familyData.shopping.splice(i, 1);
+  await saveFamily();
+  renderFamily();
+}
+
+/* ─── Family tasks ─── */
+async function addFamilyTask() {
+  const val = document.getElementById('family-task-name').value.trim();
+  if (!val) return;
+  familyData.family_tasks = familyData.family_tasks || [];
+  familyData.family_tasks.push({ text: val, done: false });
+  document.getElementById('family-task-name').value = '';
+  await saveFamily();
+  renderFamily();
+}
+
+async function toggleFamilyTask(i) {
+  familyData.family_tasks[i].done = !familyData.family_tasks[i].done;
+  await saveFamily();
+  renderFamily();
+}
+
+async function deleteFamilyTask(i) {
+  familyData.family_tasks.splice(i, 1);
+  await saveFamily();
+  renderFamily();
+}
+
+/* ─── Notes ─── */
+async function addNote() {
+  const val = document.getElementById('note-text').value.trim();
+  if (!val) return;
+  familyData.notes = familyData.notes || [];
+  familyData.notes.push({ text: val });
+  document.getElementById('note-text').value = '';
+  await saveFamily();
+  renderFamily();
+}
+
+async function deleteNote(i) {
+  familyData.notes.splice(i, 1);
+  await saveFamily();
+  renderFamily();
+}
+
+/* ─── Servicios ─── */
+async function loadServicios() {
+  try {
+    const r = await fetch('/api/servicios');
+    const servicios = await r.json();
+    const now = new Date();
+    const thisMonth = now.toISOString().slice(0, 7); // YYYY-MM
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 2, 1).toISOString().slice(0, 7);
+    const pending = servicios.filter(s => {
+      if (s.paid) return false;
+      if (s.lastPaid && s.lastPaid.startsWith(thisMonth)) return false;
+      return true;
+    });
+    const paid = servicios.filter(s => {
+      if (!s.paid) return false;
+      if (s.lastPaid && s.lastPaid.startsWith(thisMonth)) return true;
+      return false;
+    });
+    const overdue = servicios.filter(s => {
+      if (s.paid || !s.lastPaid) return false;
+      const lp = s.lastPaid; // YYYY-MM
+      // overdue: se venció si se pagó hace 2+ meses o nunca se pagó
+      if (lp.startsWith(thisMonth)) return false; // pagado este mes = no overdue
+      // Comparar con mes anterior
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const prevStr = prev.toISOString().slice(0, 7); // YYYY-MM del mes anterior
+      return !lp.startsWith(prevStr);
+    });
+
+    document.getElementById('count-servicios').textContent = servicios.length;
+    document.getElementById('total-pendientes-serv').textContent = pending.length + overdue.length;
+
+    // Status bar pills
+    const bar = document.getElementById('serv-status-bar');
+    let pills = '';
+    if (pending.length > 0) pills += `<span style="font-size:11px;background:#e8a000;color:#000;padding:3px 8px;border-radius:10px;font-weight:700;cursor:pointer" title="Pendiente este mes">⚠️ ${pending.length} pendiente${pending.length!==1?'s':''}</span>`;
+    if (overdue.length > 0) pills += `<span style="font-size:11px;background:#f85149;color:#fff;padding:3px 8px;border-radius:10px;font-weight:700;cursor:pointer" title="Vencieron sin pagar">🔴 ${overdue.length} vencido${overdue.length!==1?'s':''}</span>`;
+    if (paid.length > 0) pills += `<span style="font-size:11px;background:#2d7a2d;color:#fff;padding:3px 8px;border-radius:10px;font-weight:700;cursor:pointer" title="Pagados este mes">✓ ${paid.length} pagado${paid.length!==1?'s':''}</span>`;
+    if (!pending.length && !overdue.length && !paid.length) pills = '<span style="font-size:12px;color:var(--muted)">Sin servicios cargados</span>';
+    bar.innerHTML = pills;
+
+    const listEl = document.getElementById('list-servicios');
+    if (!servicios.length) {
+      listEl.innerHTML = '<div class="empty-row"><span class="empty-icon">🏡</span>Sin servicios cargados<span class="empty-sub">Agregá desde abajo</span></div>';
+      return;
+    }
+    const catIcons = { mensual:'📅', bimestral:'📆', anual:'📅' };
+    listEl.innerHTML = servicios.map((s, i) => {
+      const isPaid = s.paid || (s.lastPaid && s.lastPaid.startsWith(thisMonth));
+      const isOverdue = !isPaid && s.lastPaid && !s.lastPaid.startsWith(thisMonth) && !s.lastPaid.startsWith(nextMonth);
+      const mark = isPaid ? '✓' : (isOverdue ? '🔴' : '☐');
+      const bg = isPaid ? '#2d7a2d' : (isOverdue ? '#f85149' : '#e8a000');
+      const style = isPaid ? 'opacity:0.5' : '';
+      const amount = parseFloat(s.monto || 0).toLocaleString('es-AR');
+      const overdueTag = isOverdue ? ' <span style="background:#f85149;color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700">VENCIDO</span>' : '';
+      return `<div class="item-row" onclick="toggleServicio(${i})">
+        <span style="font-size:16px;font-weight:700;color:${bg};width:22px;text-align:center">${mark}</span>
+        <span style="font-size:16px">${catIcons[s.periodo] || '📅'}</span>
+        <div style="flex:1;min-width:0"><div class="item-text" style="${style}">${esc(s.nombre)}${overdueTag}</div><div class="item-meta">${esc(s.nro || '')} · ${esc(s.periodo)} ${s.monto ? '· $'+amount : ''}</div></div>
+        <button class="delete-btn" onclick="event.stopPropagation();deleteServicio(${i})">✕</button>
+      </div>`;
+    }).join('');
+  } catch(e) { console.error('loadServicios error', e); }
+}
+
+async function toggleServicio(i) {
+  const r = await fetch('/api/servicios');
+  const servicios = await r.json();
+  if (servicios[i]) {
+    const now = new Date();
+    servicios[i].paid = !servicios[i].paid;
+    if (servicios[i].paid) {
+      servicios[i].lastPaid = now.toISOString().slice(0, 7); // YYYY-MM
+    }
+    await fetch('/api/servicios', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({servicios})});
+    loadServicios();
+  }
+}
+
+async function deleteServicio(i) {
+  const r = await fetch('/api/servicios');
+  const servicios = await r.json();
+  servicios.splice(i, 1);
+  await fetch('/api/servicios', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({servicios})});
+  loadServicios();
+}
+
+function showAddServicio() {
+  const form = document.getElementById('add-servicio-form');
+  form.style.display = form.style.display === 'none' ? 'block' : 'none';
+}
+
+async function addServicio() {
+  const nombre = document.getElementById('svc-nombre').value.trim();
+  const nro = document.getElementById('svc-nro').value.trim();
+  const periodo = document.getElementById('svc-periodo').value;
+  const monto = parseFloat(document.getElementById('svc-monto').value) || 0;
+  if (!nombre) return;
+  const r = await fetch('/api/servicios');
+  const servicios = await r.json();
+  servicios.push({ id: 'svc' + Date.now(), nombre, nro, periodo, monto, paid: false, lastPaid: '' });
+  await fetch('/api/servicios', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({servicios})});
+  document.getElementById('svc-nombre').value = '';
+  document.getElementById('svc-nro').value = '';
+  document.getElementById('svc-monto').value = '';
+  showAddServicio();
+  loadServicios();
+}
+
+async function markAllServiciosPaid() {
+  const r = await fetch('/api/servicios');
+  const servicios = await r.json();
+  const now = new Date();
+  const thisMonth = now.toISOString().slice(0, 7);
+  servicios.forEach(s => { s.paid = true; s.lastPaid = thisMonth; });
+  await fetch('/api/servicios', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({servicios})});
+  loadServicios();
+}
+
+/* ─── Expenses ─── */
+async function loadExpenses() {
+  try {
+    const r = await fetch('/api/expenses');
+    const expenses = await r.json();
+    const now = new Date();
+    const thisMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const monthExpenses = expenses.filter(e => e.date && e.date.startsWith(thisMonth));
+    const is_entrada = (e) => (e.category || '').toLowerCase() === 'entrada';
+    const gastos = monthExpenses.filter(e => !is_entrada(e));
+    const ingresos = monthExpenses.filter(e => is_entrada(e));
+    const totalG = gastos.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
+    const totalI = ingresos.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
+    const pending = gastos.filter(e => !e.paid);
+    const paid = gastos.filter(e => e.paid);
+    document.getElementById('count-gastos').textContent = monthExpenses.length;
+    document.getElementById('count-gastos-col').textContent = gastos.length;
+    document.getElementById('count-ingresos-col').textContent = ingresos.length;
+    document.getElementById('total-gastos').textContent = '$' + totalG.toLocaleString('es-AR', {minimumFractionDigits: 0});
+    document.getElementById('total-ingresos').textContent = '$' + totalI.toLocaleString('es-AR', {minimumFractionDigits: 0});
+    document.getElementById('gastos-pendientes').textContent = pending.length + '☐';
+    document.getElementById('gastos-pagados').textContent = paid.length + '✓';
+    const catIcons = { supermercado:'🛒', servicios:'⚡', transporte:'🚗', salud:'🩺', ocio:'🎉', hogar:'🏠', otros:'📌', entrada:'💰' };
+    const listEl = document.getElementById('list-gastos');
+    const listIng = document.getElementById('list-ingresos');
+    function renderItems(list, items) {
+      if (!items.length) {
+        list.innerHTML = '<div style="font-size:11px;color:var(--muted);text-align:center;padding:10px 0">Sin registros</div>';
+        return;
+      }
+      const sorted = [...items].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      list.innerHTML = sorted.slice(0, 20).map((e) => {
+        const paidMark = e.paid ? '✓' : '☐';
+        const paidStyle = e.paid ? 'text-decoration:line-through;opacity:0.5' : '';
+        const isIng = is_entrada(e);
+        const col = isIng ? 'var(--green)' : 'var(--red)';
+        const realIdx = expenses.indexOf(e);
+        return '<div class="item-row" onclick="toggleExpensePaid(' + realIdx + ')">' +
+          '<span style="font-size:14px;font-weight:700;color:' + (paidMark === '✓' ? '#2d7a2d' : '#e8a000') + ';width:22px;text-align:center">' + paidMark + '</span>' +
+          '<span style="font-size:16px">' + (catIcons[e.category] || '📌') + '</span>' +
+          '<div style="flex:1;min-width:0"><div class="item-text" style="' + paidStyle + '">' + esc(e.description || '') + '</div><div class="item-meta">' + esc(e.category || '') + ' · ' + esc(e.date || '') + '</div></div>' +
+          '<div style="font-size:13px;font-weight:600;color:' + col + '">$' + parseFloat(e.amount || 0).toLocaleString('es-AR') + '</div>' +
+          '<button class="delete-btn" onclick="event.stopPropagation();deleteExpense(' + realIdx + ')">✕</button>' +
+        '</div>';
+      }).join('');
+    }
+    renderItems(listEl, gastos);
+    renderItems(listIng, ingresos);
+  } catch(e) { console.error('loadExpenses error', e); }
+}
+
+async function toggleExpensePaid(i) {
+  const r = await fetch('/api/expenses');
+  const expenses = await r.json();
+  if (expenses[i]) {
+    expenses[i].paid = !expenses[i].paid;
+    await fetch('/api/expenses', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({expenses}) });
+    loadExpenses();
+  }
+}
+
+async function addExpense() {
+  const desc = document.getElementById('expense-desc').value.trim();
+  const amount = document.getElementById('expense-amount').value.trim();
+  const category = document.getElementById('expense-category').value;
+  if (!desc || !amount) return;
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10);
+  const r = await fetch('/api/expenses');
+  const expenses = await r.json();
+  expenses.push({ description: desc, amount: parseFloat(amount), category, date, id: 'e' + Date.now() });
+  await fetch('/api/expenses', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({expenses}) });
+  document.getElementById('expense-desc').value = '';
+  document.getElementById('expense-amount').value = '';
+  loadExpenses();
+}
+
+async function deleteExpense(i) {
+  const r = await fetch('/api/expenses');
+  const expenses = await r.json();
+  expenses.splice(i, 1);
+  await fetch('/api/expenses', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({expenses}) });
+  loadExpenses();
+}
+
+/* ─── Feriados ─── */
+async function loadFeriados() {
+  try {
+    const r = await fetch('/api/feriados');
+    const html = await r.text();
+    document.getElementById('list-feriados').innerHTML = html || '<div class="empty-row">Sin eventos</div>';
+  } catch(e) {
+    document.getElementById('list-feriados').innerHTML = '<div class="empty-row">Error</div>';
+  }
+}
+
+/* ─── TRABAJO TAB ─── */
+let trabajoLoaded = false;
+
+async function loadTrabajo() {
+  if (trabajoLoaded) return;
+  trabajoLoaded = true;
+  loadCalendar();
+}
+
+async function loadGmail() {
+  try {
+    const r = await fetch('/api/gmail');
+    const html = await r.text();
+    document.getElementById('list-gmail').innerHTML = html || '<div class="empty-row">Sin resultados</div>';
+  } catch(e) {
+    document.getElementById('list-gmail').innerHTML = '<div class="empty-row">Error cargando Gmail</div>';
+  }
+}
+
+async function loadCalendar() {
+  try {
+    const r = await fetch('/api/calendar');
+    const html = await r.text();
+    document.getElementById('list-calendar').innerHTML = html || '<div class="empty-row">Sin eventos</div>';
+  } catch(e) {
+    document.getElementById('list-calendar').innerHTML = '<div class="empty-row">Error cargando calendario</div>';
+  }
+}
+
+
+/* ─── Enter key support ─── */
+document.getElementById('contact-name').addEventListener('keydown', e => { if (e.key === 'Enter') addContact(); });
+document.getElementById('contact-phone').addEventListener('keydown', e => { if (e.key === 'Enter') addContact(); });
+document.getElementById('shopping-item').addEventListener('keydown', e => { if (e.key === 'Enter') addShopping(); });
+document.getElementById('family-task-name').addEventListener('keydown', e => { if (e.key === 'Enter') addFamilyTask(); });
+document.getElementById('note-text').addEventListener('keydown', e => { if (e.key === 'Enter') addNote(); });
+
+/* ─── Boot ─── */
+let familyData = {};
+loadFamily();
+loadExpenses();
+loadFeriados();
+</script>
+
+</body>
+</html>

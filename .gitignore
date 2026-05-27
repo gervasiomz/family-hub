@@ -1,0 +1,28 @@
+# Data
+family-data.json
+*.json.bak*
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Config with secrets
+config.json
+
+# Tokens
+*.pickle
+*.token

@@ -1,0 +1,8 @@
+{
+  "session_secret": "CAMBIAR_POR_UN_STRING_LARGO_Y_ALEATORIO",
+  "family_data_file": "family-data.json",
+  "gog_path": "/usr/local/bin/gog",
+  "google_account": "tu-cuenta@gmail.com",
+  "server_port": 5000,
+  "server_host": "0.0.0.0"
+}
